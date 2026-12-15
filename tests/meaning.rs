@@ -1099,7 +1099,7 @@ fn case_41_rank_says_which_way_a_setting_s_values_are_ranked() {
 
 #[rustfmt::skip]
 #[allow(dead_code, unused)]
-mod case_74_default_on_a_struct_takes_absent_fields_from_default {
+mod case_75_default_on_a_struct_takes_absent_fields_from_default {
     use super::*;
 
     #[derive(::coqui_builder::Describe)] #[derive(Default)] #[map(default)] struct S { n: u32, #[map(default = 5)] m: u32, k: Option<u32> }
@@ -1115,8 +1115,8 @@ mod case_74_default_on_a_struct_takes_absent_fields_from_default {
 }
 
 #[test]
-fn case_74_default_on_a_struct_takes_absent_fields_from_default() {
-    case_74_default_on_a_struct_takes_absent_fields_from_default::check();
+fn case_75_default_on_a_struct_takes_absent_fields_from_default() {
+    case_75_default_on_a_struct_takes_absent_fields_from_default::check();
 }
 
 // END GENERATED
