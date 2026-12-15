@@ -225,7 +225,9 @@ impl TryFrom<ServerParts<'_>> for Built<ServerConfig> {
   added, and `header_pair` after it appends. An input with `each` is never missing; unset, it is
   `Default` plus the items. The generated method needs a name of its own, so the two-argument form
   is written by hand over it, with the item as a tuple. It works for any `Default + Extend<Item>`
-  collection (`Vec`, `BTreeSet`, a map, whose item is `(K, V)`).
+  collection (`Vec`, `BTreeSet`, a map, whose item is `(K, V)`); the item is the type argument of
+  `Vec`, `VecDeque`, `BTreeSet`, `HashSet`, `BinaryHeap` and `LinkedList`, else the collection's
+  `IntoIterator::Item`, so a collection whose items are not that (`String`) cannot take `each`.
 - **A second terminal.** `parts()` gives the parts struct with the settings built, or the same
   `Missing` that `build` gives, and `build` is `parts()` followed by the conversion. A
   `build_async()` or a `configs()` that gives two values is a method written over it.

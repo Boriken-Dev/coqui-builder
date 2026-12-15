@@ -274,12 +274,17 @@ builder (it is not `Describe`): make `Report::new(&S::description())` and call `
 collection (`Default + Extend<Item>`: `Vec<T>`, `BTreeSet<T>`, a map) adds
 `pub fn header(self, item: impl Into<Item>) -> Self`, which appends one item beside the setter that
 sets the whole collection (which replaces what was added; `each` after it appends). `Item` is the
-type argument of `Vec<T>` and the like, else the collection's `IntoIterator::Item` (`(K, V)` for a
-map); an item that is a type parameter of the parts struct or a primitive scalar is taken as itself.
+type argument of `Vec`, `VecDeque`, `BTreeSet`, `HashSet`, `BinaryHeap` and `LinkedList` (matched by
+the last path segment), else the collection's `IntoIterator::Item` (`(K, V)` for a map; the `u8` of
+`SmallVec<[u8; 4]>`); a collection whose items are not its `IntoIterator::Item` (`String`) cannot take
+`each`. An item that is a type parameter of the parts struct or a primitive scalar is taken as itself.
 An input with `each` is never missing: unset, it is `Default` plus the items added (an `Option<Vec<T>>`
-is `None` until something is added). `each` is refused on a field that is not an input and on a type
-that is visibly no collection (a scalar, `str`, a reference, a tuple, an array, a slice); any other
-type that is not one fails the bound `Default + Extend<Item>`. The method name cannot be a reserved
+is `None` until something is added), so the method and `build` both need the collection to be `Default`.
+`each` is refused on a field that is not an input, on a type that is visibly no collection (a scalar,
+`str`, a reference, a tuple, an array, a slice) and on a bare type parameter of the parts struct (the
+bound it needs is not one the derive can write: name a concrete collection such as `Vec<C>`); any other
+type that is not one fails the bound `Default + Extend<Item>`. A repeated `each` or `setter` key on one
+field is refused. The method name cannot be a reserved
 one or another input's setter, and a settings type refuses `each`. A method taking two arguments
 (`header(name, value)`) is written by hand over the generated one, which has another name
 (`each = header_pair`), and passes it a tuple: `self.header_pair((name.into(), value.into()))`.
@@ -504,7 +509,7 @@ names the type a datum shows, `#[leaf(ordered)]` takes the order from `PartialOr
 | `#[map(skip)]` | field | not a key; built from `Default` |
 | `#[map(default)]`, `#[map(default = expr)]`, `#[schema(default = expr)]` | field | the default; the key is not required |
 | `#[map(flatten)]` | field | the field's keys sit beside the others (`Fields` is required) |
-| `#[map(transparent)]`, `#[map(deny_unknown_fields)]`, `#[map(default)]` | struct | as named; `default` takes each field without a default from the struct's `Default` |
+| `#[map(transparent)]`, `#[map(deny_unknown_fields)]`, `#[map(default)]` | struct | as named; `default` takes each field without a default from the struct's `Default`; a struct that implements `Drop` gives each field its default with `#[map(default = ..)]` instead, since the fields cannot be moved out of it; a `Default` that builds the struct through its own `Partial` recurses forever |
 | `#[map(tag = "k")]`, `#[map(untagged)]`, `#[map(other)]` | enum, variant | arms; held values; the catch-all `Other(String)` |
 | `#[map(as_text)]` | field | `Display` out, `FromStr` in; per item for `Vec<T>` and `Option<Vec<T>>` |
 | `#[map(with = path)]` | field | a module with `TYPE`, `to_text(&T)`, `from_text(&str)`; the field is a leaf |

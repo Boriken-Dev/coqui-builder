@@ -14,12 +14,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - `#[builder(input, each = name)]` on a collection input (`Default + Extend<Item>`: `Vec`, a set, a map) writes
   `fn name(self, item: impl Into<Item>) -> Self`, which appends one item beside the setter of the whole
   collection; the whole setter replaces what was added and `each` after it appends. An input with `each` is never
-  missing: unset, it is `Default` plus the items. `each` is refused on a field that is not an input and on a
-  type that is visibly no collection; a settings type refuses it too.
+  missing: unset, it is `Default` plus the items. `Item` is the type argument of `Vec`, `VecDeque`,
+  `BTreeSet`, `HashSet`, `BinaryHeap` and `LinkedList`, else `<Ty as IntoIterator>::Item`, so a collection
+  whose items are not its `IntoIterator::Item` (`String`) cannot take `each`. `each` is refused on a field
+  that is not an input, on a type that is visibly no collection, on a bare type parameter of the parts
+  struct and when `each` or `setter` is given twice on a field; a settings type refuses it too.
 - `#[map(default)]` on a struct with named fields: each field with no default of its own takes
   `<Struct as Default>::default().<field>` in the description and when filling. A field's own
   default wins; `Option`, `skip` and `flatten` are untouched. Refused on an enum, a tuple or
-  unit struct, and a `#[map(transparent)]` struct.
+  unit struct, and a `#[map(transparent)]` struct. A struct that implements `Drop` gives each field its
+  default with `#[map(default = ..)]` instead, since the fields cannot be moved out of it.
 - `#[builder(setters_on = XBuilder)]` on a settings struct (repeatable, `<'a, C: Tr> XBuilder<'a, C>` for a
   generic builder) writes the setters as inherent methods of a builder in the same crate, so callers need
   no import of `<Name>Setters`. The trait remains for builders in other crates.

@@ -110,7 +110,10 @@ Contracts:
 - `#[map(default)]` on a struct with named fields takes each field with no default of its own from
   `<Struct as Default>::default().<field>` in the description and when filling; a field's own
   `default` wins, and `Option`, `skip` and `flatten` are untouched. Refused on an enum, a tuple or
-  unit struct, and a `#[map(transparent)]` struct.
+  unit struct, and a `#[map(transparent)]` struct. A struct that implements `Drop` gives each field its
+  default with `#[map(default = ..)]` instead: the expansion moves the fields out of `Default::default()`,
+  which a `Drop` impl forbids (E0509), and a derive cannot see the impl. A `Default` that builds the struct
+  through its own `Partial` recurses forever.
 - `default` on an `Option` is refused unless `none = ".."` is beside it with `default = <expr>`;
   `none` is refused on a field that is not an `Option`, beside `with`, `as_text` or `flatten`,
   and without a default expression. The inner type's parser must refuse the `none` text, or the text would be ambiguous.
@@ -165,15 +168,20 @@ struct `#[builder(build = X[, name = ".."][, fallible][, entry = "new"][, crate 
   named in `Missing::inputs` while unset.
 - `#[builder(input, each = name)]` on an input whose type is a collection (`Default + Extend<Item>`) writes
   `fn name(self, item: impl Into<Item>) -> Self` beside the whole-collection setter, appending one item
-  (the whole setter replaces; `each` after it appends). `Item` is the single type argument (`Vec<T>`,
-  `BTreeSet<T>`), else `<Ty as IntoIterator>::Item` (`(K, V)` for a map); an item that is a type
+  (the whole setter replaces; `each` after it appends). `Item` is the type argument of `Vec`, `VecDeque`,
+  `BTreeSet`, `HashSet`, `BinaryHeap` and `LinkedList` (matched by the last path segment), else
+  `<Ty as IntoIterator>::Item` (`(K, V)` for a map; the `u8` of `SmallVec<[u8; 4]>`), so a collection whose
+  items are not its `IntoIterator::Item` (`String`) cannot take `each`. An item that is a type
   parameter or a primitive scalar is taken as itself. The method carries the bound
-  `Ty: Default + Extend<Item>`, so a type that is no collection fails there. An input with `each` is never
+  `Ty: Default + Extend<Item>`, so a type that is no collection fails there; `build` and `parts` need
+  `Ty: Default` as well, since an unset input is `Default`. An input with `each` is never
   missing: unset it is `Default`, plus the items (an `Option<Vec<T>>` stays `None` until one is added).
   Refused: `each` on a field that is not an input, on a primitive scalar, `str`, reference, tuple,
-  array, slice, pointer or function pointer, a name that is reserved, equal to the input's own setter or
-  taken by another input. A method with two arguments is written by hand and passes the generated one a
-  tuple.
+  array, slice, pointer or function pointer, on a bare type parameter of the parts struct (or the `J`
+  of an `Option<J>`; the bound it needs is not one the derive can write, so name a concrete collection
+  such as `Vec<C>`), a name that is reserved, equal to the input's own setter or
+  taken by another input, and a repeated `each` or `setter` key on one field. A method with two arguments
+  is written by hand and passes the generated one a tuple.
 - An input setter that is one of `build`, `parts`, `fill`, `fill_from`, `builder`, `new`,
   `configured`, `non_defaults`, `partial_mut`, `into` or `try_into` is refused; one equal to a setter of the settings
   fails the build of the builder (E0080); two inputs with one setter are refused.

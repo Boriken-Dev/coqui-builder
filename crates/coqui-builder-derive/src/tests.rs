@@ -677,3 +677,77 @@ fn setters_on_is_refused_where_it_has_no_meaning() {
         assert!(refused.contains(stem), "{item}: {refused}");
     }
 }
+
+#[test]
+fn each_is_refused_on_a_bare_type_parameter() {
+    for ty in ["C", "Option<C>", "(C)"] {
+        let text = builder_text(&format!(
+            "#[builder(build = X, entry = \"new\")] struct P<C> {{ settings: S, \
+             #[builder(input, each = one)] v: {ty} }}"
+        ));
+        assert!(text.contains("compile_error"), "{ty}: accepted");
+        assert!(text.contains("baretypeparameter"), "{ty}: {text}");
+    }
+    let text = builder_text(
+        "#[builder(build = X, entry = \"new\")] struct P<C> { settings: S, \
+         #[builder(input, each = one)] v: Vec<C>, \
+         #[builder(input, each = two)] w: Option<Vec<C>> }",
+    );
+    assert!(!text.contains("compile_error"), "{text}");
+}
+
+#[test]
+fn an_each_item_is_the_type_argument_only_of_the_std_collections_that_hold_items() {
+    let item_of = |ty: &str| {
+        builder_text(&format!(
+            "#[builder(build = X)] struct P {{ settings: S, #[builder(input, each = one)] v: {ty} }}"
+        ))
+    };
+    for ty in [
+        "Vec<u16>",
+        "std::collections::VecDeque<u16>",
+        "std::collections::BTreeSet<u16>",
+        "HashSet<u16>",
+        "BinaryHeap<u16>",
+        "std::collections::LinkedList<u16>",
+    ] {
+        let text = item_of(ty);
+        assert!(
+            text.contains("fnone(mutself,item:u16)->Self"),
+            "{ty}: {text}"
+        );
+    }
+    for ty in ["SmallVec<[u8; 4]>", "Bytes<u8>", "BTreeMap<String, u8>"] {
+        let text = item_of(ty);
+        assert!(
+            text.contains(&format!(
+                "Into<<{}as::core::iter::IntoIterator>::Item>",
+                squeezed(ty)
+            )),
+            "{ty}: {text}"
+        );
+    }
+}
+
+#[test]
+fn a_repeated_each_or_setter_key_is_refused() {
+    let refused = |fields: &str, stem: &str| {
+        let text = builder_text(&format!(
+            "#[builder(build = X)] struct P {{ settings: S, {fields} }}"
+        ));
+        assert!(text.contains("compile_error"), "{fields}: accepted");
+        assert!(text.contains(&squeezed(stem)), "{fields}: {text}");
+    };
+    refused(
+        "#[builder(input, each = a, each = b)] v: Vec<u8>",
+        "`each`isgiventwice",
+    );
+    refused(
+        "#[builder(input, each = a)] #[builder(each = b)] v: Vec<u8>",
+        "`each`isgiventwice",
+    );
+    refused(
+        "#[builder(input, setter = \"a\", setter = \"b\")] v: u8",
+        "`setter`isgiventwice",
+    );
+}

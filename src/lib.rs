@@ -239,6 +239,32 @@ mod builder_rules {
     struct Rules;
 }
 
+/// `#[map(default)]` on a struct takes each field out of `Struct::default()` by value, which a
+/// struct that implements `Drop` forbids.
+#[cfg(all(doctest, feature = "derive"))]
+mod container_default_rules {
+    /// A struct with no `Drop` impl takes its defaults from `Default`.
+    ///
+    /// ```
+    /// use coqui_builder::Describe;
+    /// #[derive(Describe, Default)]
+    /// #[map(default)]
+    /// struct Settings { name: String }
+    /// ```
+    ///
+    /// A struct that implements `Drop` gives each field its default with
+    /// `#[map(default = ..)]` instead.
+    ///
+    /// ```compile_fail,E0509
+    /// use coqui_builder::Describe;
+    /// #[derive(Describe, Default)]
+    /// #[map(default)]
+    /// struct Settings { name: String }
+    /// impl Drop for Settings { fn drop(&mut self) {} }
+    /// ```
+    struct Rules;
+}
+
 /// What generated code names; not part of the API.
 #[doc(hidden)]
 pub mod __private {

@@ -95,7 +95,7 @@ pub fn describe(input: TokenStream) -> TokenStream {
 /// type parameter `C` of the parts struct or `Option<C>`: that setter takes `C` itself, so
 /// setting it infers the parameter and needs no turbofish (a `Vec<C>` or a `C::Item` still
 /// takes `impl Into<..>`). An input written as a primitive scalar (`bool`, `char`, an integer,
-/// an integer, `f32`, `f64`) takes it as itself too, so a literal infers. A collection input
+/// `f32`, `f64`) takes it as itself too, so a literal infers. A collection input
 /// marked `#[builder(input, each = name)]` also gets a `name(item)` method that appends one
 /// item, and is `Default` when unset rather than missing. The builder also has `parts()`, which
 /// gives what `build` converts, for a terminal written by hand.

@@ -77,15 +77,28 @@ fn visibly_not_a_collection(ty: &Type) -> bool {
     }
 }
 
-/// The item an `each` method takes: the one type argument of `Vec<T>`, `BTreeSet<T>` and the like,
-/// else what iterating the collection gives (`(K, V)` for a map).
+/// The item an `each` method takes: the one type argument of the std collections whose items are
+/// that argument (`Vec<T>`, `BTreeSet<T>`), else what iterating the collection gives (`(K, V)`
+/// for a map). The std name is read from the last path segment, so an alias or a collection of
+/// another crate gets the `IntoIterator` item.
 fn item_type(collection: &Type) -> Type {
+    const ITEM_IS_THE_ARGUMENT: &[&str] = &[
+        "Vec",
+        "VecDeque",
+        "BTreeSet",
+        "HashSet",
+        "BinaryHeap",
+        "LinkedList",
+    ];
     if let Type::Path(path) = collection
         && path.qself.is_none()
         && let Some(last) = path.path.segments.last()
+        && ITEM_IS_THE_ARGUMENT.iter().any(|name| last.ident == name)
         && let syn::PathArguments::AngleBracketed(args) = &last.arguments
-        && args.args.len() == 1
-        && let Some(syn::GenericArgument::Type(item)) = args.args.first()
+        && let Some(syn::GenericArgument::Type(item)) = args
+            .args
+            .iter()
+            .find(|arg| matches!(arg, syn::GenericArgument::Type(_)))
     {
         return item.clone();
     }
@@ -277,6 +290,11 @@ fn try_expand(tokens: TokenStream) -> syn::Result<TokenStream> {
                 if meta.path.is_ident("input") {
                     is_input = true;
                 } else if meta.path.is_ident("setter") {
+                    if setter.is_some() {
+                        return Err(
+                            meta.error("`setter` is given twice on this field; keep one name")
+                        );
+                    }
                     let text: LitStr = meta.value()?.parse()?;
                     if text.value().is_empty() {
                         return Err(syn::Error::new_spanned(
@@ -287,6 +305,12 @@ fn try_expand(tokens: TokenStream) -> syn::Result<TokenStream> {
                     crate::setters::check_method_name(&text.value(), text.span())?;
                     setter = Some(text.value());
                 } else if meta.path.is_ident("each") {
+                    if each.is_some() {
+                        return Err(meta.error(
+                            "`each` is given twice on this field; keep one name, and write a \
+                             second method by hand over the generated one",
+                        ));
+                    }
                     let value = meta.value()?;
                     let (name, span) = if value.peek(LitStr) {
                         let text: LitStr = value.parse()?;
@@ -362,6 +386,14 @@ fn try_expand(tokens: TokenStream) -> syn::Result<TokenStream> {
                     collection,
                     "`each` adds one item to a collection, and this type is not one: it needs \
                      `Default` and `Extend<Item>`, as `Vec` has",
+                ));
+            }
+            if is_type_parameter(collection, &ast.generics) {
+                return Err(syn::Error::new_spanned(
+                    collection,
+                    "`each` needs the collection to be `Default + Extend<Item>`, a bound the \
+                     derive cannot write for a bare type parameter of the parts struct. Use a \
+                     concrete collection type, such as `Vec<C>`",
                 ));
             }
             if RESERVED_SETTERS.contains(&each.as_str()) {
