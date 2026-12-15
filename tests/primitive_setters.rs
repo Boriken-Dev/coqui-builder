@@ -124,3 +124,42 @@ fn a_string_setting_still_converts() {
     assert_eq!(rig.knobs.name, "owned");
     let _: Partial<Knobs> = Partial::new();
 }
+
+#[derive(Debug, PartialEq)]
+struct Framing(&'static str);
+
+#[derive(Debug, PartialEq)]
+struct Channel<C> {
+    port: u16,
+    channel: Option<C>,
+}
+
+#[derive(Builder)]
+#[builder(build = Channel<C>, name = "ChannelBuilder", entry = "new")]
+struct ChannelParts<C> {
+    settings: Knobs,
+    #[builder(input)]
+    channel: Option<C>,
+}
+
+impl<C> From<ChannelParts<C>> for Channel<C> {
+    fn from(parts: ChannelParts<C>) -> Channel<C> {
+        Channel {
+            port: parts.settings.port,
+            channel: parts.channel,
+        }
+    }
+}
+
+#[test]
+fn an_optional_type_parameter_input_infers_without_a_turbofish() {
+    let channel = ChannelBuilder::new()
+        .channel(Framing("len"))
+        .build()
+        .unwrap();
+    assert_eq!(channel.port, 1);
+    assert_eq!(channel.channel, Some(Framing("len")));
+
+    let unset = ChannelBuilder::<Framing>::new().build().unwrap();
+    assert_eq!(unset.channel, None);
+}

@@ -512,9 +512,9 @@ fn try_expand(tokens: TokenStream) -> syn::Result<TokenStream> {
             }
         });
         // A type parameter taken through `impl Into<C>` could never be inferred from the
-        // argument, so an input that is exactly one takes it as it is; so does a primitive
+        // argument, so an input of type `C` or `Option<C>` takes `C` itself; so does a primitive
         // scalar, so that a literal infers: for an `Option<u32>` input the `u32`.
-        let whole = if (input.optional.is_none() && is_type_parameter(&input.ty, &ast.generics))
+        let whole = if is_type_parameter(value_ty, &ast.generics)
             || crate::setters::is_primitive_scalar(value_ty)
         {
             quote! {
