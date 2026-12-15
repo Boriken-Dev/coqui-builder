@@ -79,7 +79,7 @@ canonical text, as `Leaf::same` states.
 ### Attributes
 
 `#[map(..)]` on a type: `rename_all = "lowercase" | "snake_case" | "kebab-case" |
-"SCREAMING_SNAKE_CASE"`, `transparent`, `deny_unknown_fields` (struct); `tag = ".."`,
+"SCREAMING_SNAKE_CASE"`, `transparent`, `deny_unknown_fields`, `default` (struct); `tag = ".."`,
 `untagged`, `rename_all` (enum); `crate = path` (accepted and ignored: guatiao's spelling).
 
 `#[map(..)]` on a field: `rename = ".."`, `skip`, `default`, `default = <expr>`, `flatten`,
@@ -107,6 +107,10 @@ setter named like a setting, a hand-written method) are rustc's E0592.
 Contracts:
 
 - A key is required unless the field has a default or is an `Option`.
+- `#[map(default)]` on a struct with named fields takes each field with no default of its own from
+  `<Struct as Default>::default().<field>` in the description and when filling; a field's own
+  `default` wins, and `Option`, `skip` and `flatten` are untouched. Refused on an enum, a tuple or
+  unit struct, and a `#[map(transparent)]` struct.
 - `default` on an `Option` is refused unless `none = ".."` is beside it with `default = <expr>`;
   `none` is refused on a field that is not an `Option`, beside `with`, `as_text` or `flatten`,
   and without a default expression. The inner type's parser must refuse the `none` text, or the text would be ambiguous.

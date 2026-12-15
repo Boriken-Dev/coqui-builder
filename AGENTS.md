@@ -504,7 +504,7 @@ names the type a datum shows, `#[leaf(ordered)]` takes the order from `PartialOr
 | `#[map(skip)]` | field | not a key; built from `Default` |
 | `#[map(default)]`, `#[map(default = expr)]`, `#[schema(default = expr)]` | field | the default; the key is not required |
 | `#[map(flatten)]` | field | the field's keys sit beside the others (`Fields` is required) |
-| `#[map(transparent)]`, `#[map(deny_unknown_fields)]` | struct | as named |
+| `#[map(transparent)]`, `#[map(deny_unknown_fields)]`, `#[map(default)]` | struct | as named; `default` takes each field without a default from the struct's `Default` |
 | `#[map(tag = "k")]`, `#[map(untagged)]`, `#[map(other)]` | enum, variant | arms; held values; the catch-all `Other(String)` |
 | `#[map(as_text)]` | field | `Display` out, `FromStr` in; per item for `Vec<T>` and `Option<Vec<T>>` |
 | `#[map(with = path)]` | field | a module with `TYPE`, `to_text(&T)`, `from_text(&str)`; the field is a leaf |
