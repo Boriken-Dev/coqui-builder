@@ -663,3 +663,37 @@ fn put_below_an_expectation_of_a_profile_reaches_its_parts() {
     assert!(p.put("nope", 1u8).is_err());
     assert_eq!(p.build().unwrap(), Expect::Equal("30s".into()));
 }
+
+// ---- Clone ----
+
+fn clone_of_an_empty_partial<T: Describe>() -> Partial<T>
+where
+    T::Fill: Clone,
+{
+    Partial::<T>::new().clone()
+}
+
+#[test]
+fn a_generic_function_clones_a_partial_when_the_fill_is_clone() {
+    let copy = clone_of_an_empty_partial::<Pool>();
+    assert!(copy.build().is_err());
+}
+
+#[test]
+fn changing_a_cloned_partial_leaves_the_original_unchanged() {
+    let mut original = Partial::<Pool>::new();
+    original.set("hosts[0].name", "a").unwrap();
+    original.set("labels.x.name", "b").unwrap();
+    let mut copy = original.clone();
+    copy.set("hosts[0].name", "changed").unwrap();
+    copy.set("hosts[1].name", "more").unwrap();
+    copy.set("labels.y.name", "extra").unwrap();
+    let original = original.build().unwrap();
+    let copy = copy.build().unwrap();
+    assert_eq!(original.hosts.len(), 1);
+    assert_eq!(original.hosts[0].name, "a");
+    assert_eq!(original.labels.len(), 1);
+    assert_eq!(copy.hosts[0].name, "changed");
+    assert_eq!(copy.hosts.len(), 2);
+    assert_eq!(copy.labels.len(), 2);
+}

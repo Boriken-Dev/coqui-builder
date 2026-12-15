@@ -353,3 +353,31 @@ fn a_struct_that_is_not_defaulted_still_requires_its_fields() {
     let missing = Partial::<Plain>::new().build().unwrap_err();
     assert_eq!(missing.to_string(), "missing settings: a");
 }
+
+#[derive(Describe, Debug, PartialEq)]
+#[map(default)]
+struct Notes {
+    count: u32,
+    note: Option<String>,
+}
+
+impl Default for Notes {
+    fn default() -> Self {
+        Notes {
+            count: 4,
+            note: Some("from the default".into()),
+        }
+    }
+}
+
+#[test]
+fn an_option_field_stays_none_when_absent_though_the_default_holds_some() {
+    let built = Partial::<Notes>::new().build().unwrap();
+    assert_eq!(
+        built,
+        Notes {
+            count: 4,
+            note: None
+        }
+    );
+}

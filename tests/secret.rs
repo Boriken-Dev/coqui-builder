@@ -151,3 +151,51 @@ fn a_replaced_secret_is_wiped_when_the_old_one_drops() {
     drop(old);
     assert_eq!(wiped.get(), 1);
 }
+
+#[derive(Describe, Debug, Clone, PartialEq)]
+#[map(tag = "kind")]
+enum Auth {
+    Token { value: Secret<String> },
+    Anonymous,
+}
+
+#[derive(Describe, Debug, Clone, PartialEq)]
+struct Account {
+    auth: Auth,
+    labels: std::collections::BTreeMap<String, String>,
+    pin: Secret<u16>,
+}
+
+#[test]
+fn a_cloned_partial_holding_an_arm_a_map_and_a_secret_builds_the_same_and_stays_apart() {
+    let mut original = Partial::<Account>::new();
+    original.set("auth.kind", "Token").unwrap();
+    original.set("auth.value", "s3cret").unwrap();
+    original.set("labels.a", "1").unwrap();
+    original.set("pin", "7").unwrap();
+    let mut copy = original.clone();
+
+    copy.set("labels.b", "2").unwrap();
+    copy.set("auth.value", "other").unwrap();
+    copy.set("pin", "8").unwrap();
+
+    let original = original.build().unwrap();
+    let copy_built = copy.build().unwrap();
+    assert_eq!(
+        original.auth,
+        Auth::Token {
+            value: Secret::new("s3cret".into())
+        }
+    );
+    assert_eq!(original.labels.len(), 1);
+    assert_eq!(*original.pin.expose(), 7);
+    assert_eq!(copy_built.labels.len(), 2);
+    assert_eq!(*copy_built.pin.expose(), 8);
+
+    let mut same = Partial::<Account>::new();
+    same.set("auth.kind", "Token").unwrap();
+    same.set("auth.value", "s3cret").unwrap();
+    same.set("labels.a", "1").unwrap();
+    same.set("pin", "7").unwrap();
+    assert_eq!(same.clone().build().unwrap(), same.build().unwrap());
+}
