@@ -118,7 +118,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   settings and on a builder input (an `Option<u32>` input takes the `u32`), takes that type itself, so
   `.max(8)` infers. Every other type keeps `impl Into<T>`. A call that passed another type through `Into`
   (a `u8` into a `u16` field) must convert it first.
-- An input whose type is exactly one of the parts struct's type parameters has a setter taking
-  that type, not `impl Into<..>`, so setting it infers the parameter and needs no turbofish. Every
-  other input still takes `impl Into<T>`, an `Option<C>` among them. A caller that named the
-  parameter and passed a value converting into it now converts it first (`.name("x".into())`).
+- An input whose type is a type parameter `C` of the parts struct — or `Option<C>` of one — has a
+  setter taking `C`, not `impl Into<..>`, so setting it infers the parameter and needs no
+  turbofish. Every other input still takes `impl Into<T>`, a `Vec<C>` or `C::Item` among them. A
+  caller that named the parameter and passed a value converting into it now converts it first
+  (`.name("x".into())`).

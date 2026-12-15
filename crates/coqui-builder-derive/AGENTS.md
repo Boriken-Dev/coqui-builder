@@ -151,12 +151,13 @@ struct `#[builder(build = X[, name = ".."][, fallible][, entry = "new"][, crate 
   (if generic) and `entry = "new"`, since an inherent `X::builder()` is E0116.
 - `entry = "new"` makes the builder with `XBuilder::new()` instead of `X::builder()`, and is
   required when the parts struct has generic parameters or lifetimes.
-- An input whose type is exactly one of the parts struct's type parameters takes that type itself
+- An input whose type is a type parameter `C` of the parts struct — or `Option<C>` — takes `C` itself
   (`fn channel(self, value: C)`), so setting it infers the parameter; every other input takes
-  `impl Into<T>`, an `Option<C>`, a `Vec<C>` and a `C::Item` included, and those still need the
+  `impl Into<T>`, a `Vec<C>` and a `C::Item` included, and those still need the
   parameters named when nothing else fixes them. An input written as a primitive scalar takes it
   as itself too (the list is the settings setters').
-- An input of type `Option<J>` takes `impl Into<J>` (`J` itself when `J` is a primitive scalar) and is never missing; any other input is
+- An input of type `Option<J>` takes `impl Into<J>` (`J` itself when `J` is a primitive scalar or a
+  type parameter) and is never missing; any other input is
   named in `Missing::inputs` while unset.
 - `#[builder(input, each = name)]` on an input whose type is a collection (`Default + Extend<Item>`) writes
   `fn name(self, item: impl Into<Item>) -> Self` beside the whole-collection setter, appending one item

@@ -90,10 +90,10 @@ pub fn describe(input: TokenStream) -> TokenStream {
 /// `fallible` by `TryFrom<Parts> for X`. The builder is `XBuilder`, made by `X::builder()`
 /// or, with `entry = "new"`, by `XBuilder::new()`.
 ///
-/// An input's setter takes `impl Into<T>` for its type `T`, except an input whose type is
-/// exactly one of the parts struct's type parameters: that setter takes the parameter itself,
-/// so setting it infers the parameter and needs no turbofish (an `Option<C>`, a `Vec<C>` or a
-/// `C::Item` still takes `impl Into<..>`). An input written as a primitive scalar (`bool`, `char`,
+/// An input's setter takes `impl Into<T>` for its type `T`, except an input whose type is a
+/// type parameter `C` of the parts struct or `Option<C>`: that setter takes `C` itself, so
+/// setting it infers the parameter and needs no turbofish (a `Vec<C>` or a `C::Item` still
+/// takes `impl Into<..>`). An input written as a primitive scalar (`bool`, `char`, an integer,
 /// an integer, `f32`, `f64`) takes it as itself too, so a literal infers. A collection input
 /// marked `#[builder(input, each = name)]` also gets a `name(item)` method that appends one
 /// item, and is `Default` when unset rather than missing. The builder also has `parts()`, which

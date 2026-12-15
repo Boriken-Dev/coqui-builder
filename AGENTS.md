@@ -246,9 +246,9 @@ generic and `entry = "new"`):
 
 ```rust
 X::builder() / XBuilder::new()                          // nothing set
-fn <input>(self, impl Into<I>) -> Self                  // `Option<J>` inputs take impl Into<J> (J itself if primitive); an input
-                                                        // that is a type parameter C or a primitive scalar
-                                                        // takes its type itself
+fn <input>(self, impl Into<I>) -> Self                  // `Option<J>` inputs take impl Into<J> (J itself if primitive
+                                                        // or a type parameter C); an input that is a type parameter C
+                                                        // or a primitive scalar takes its type itself
 fn <each>(self, impl Into<Item>) -> Self                // an `each` input: appends one item
 fn fill(self, Partial<S>) -> Self                       // Partial::overlay: the last write wins
 fn fill_from(self, &mut impl Source) -> Result<Self, FillError>   // drops `Unknown`
