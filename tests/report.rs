@@ -79,7 +79,7 @@ fn a_sensitive_key_is_hidden_in_the_value_and_in_every_expectation() {
     report.push(finding(
         "auth.password",
         string("s3cret"),
-        Expect::AsStrictAs("s3cret".into()),
+        Expect::AtLeast("s3cret".into()),
     ));
     for f in report.findings() {
         assert_eq!(f.value().to_string(), "String(***)");
@@ -98,7 +98,7 @@ fn a_sensitive_key_is_hidden_in_the_value_and_in_every_expectation() {
     );
     assert_eq!(
         report.findings()[3].expected(),
-        &Expect::AsStrictAs("***".into())
+        &Expect::AtLeast("***".into())
     );
     assert!(!format!("{report:?}").contains("s3cret"));
     assert!(!format!("{report:#?}").contains("s3cret"));

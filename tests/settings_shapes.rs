@@ -1372,10 +1372,10 @@ fn a_policy_is_compared_with_a_baseline_that_is_not_the_default() {
     );
     assert!(non_defaults_against(&Policy::modern(), &Policy::modern()).is_empty());
 
-    let mut weakened = Policy::modern();
-    weakened.allow_chain_when_pinned = true;
-    weakened.waiting.total = 9;
-    let found = non_defaults_against(&weakened, &Policy::modern());
+    let mut altered = Policy::modern();
+    altered.allow_chain_when_pinned = true;
+    altered.waiting.total = 9;
+    let found = non_defaults_against(&altered, &Policy::modern());
     assert_eq!(names(&found), ["allow_chain_when_pinned", "waiting.total"]);
 }
 

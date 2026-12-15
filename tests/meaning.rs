@@ -16,7 +16,7 @@ use std::fs;
 use std::path::Path;
 
 use coqui_builder::Description;
-use coqui_builder::describe::{Kind, Stricter};
+use coqui_builder::describe::{Kind, Rank};
 use serde_json::{Value, json};
 
 // ---- helpers the rendered cases call ----
@@ -290,14 +290,18 @@ fn render() -> String {
                 ));
             }
             for (key, want) in expect
-                .get("stricter")
+                .get("rank")
                 .and_then(Value::as_object)
                 .into_iter()
                 .flatten()
             {
-                let way = if want == "lower" { "Lower" } else { "Higher" };
+                let way = if want == "descending" {
+                    "Descending"
+                } else {
+                    "Ascending"
+                };
                 out.push_str(&format!(
-                    "        assert_eq!(field(&d, {}).description.notes().stricter, Some(Stricter::{way}));\n",
+                    "        assert_eq!(field(&d, {}).description.notes().rank, Some(Rank::{way}));\n",
                     literal(key)
                 ));
             }
@@ -1074,23 +1078,23 @@ fn case_38_a_reserved_setter_name_is_renamed_and_the_key_stays() {
 
 #[rustfmt::skip]
 #[allow(dead_code, unused)]
-mod case_40_stricter_says_which_way_a_setting_gets_stricter {
+mod case_40_rank_says_which_way_a_setting_s_values_are_ranked {
     use super::*;
 
-    #[derive(::coqui_builder::Describe)] struct S { #[builder(stricter = "lower")] timeout: u32, #[builder(stricter = "higher")] attempts: u32 }
+    #[derive(::coqui_builder::Describe)] struct S { #[builder(rank = "descending")] timeout: u32, #[builder(rank = "ascending")] attempts: u32 }
 
     pub fn check() {
         let d = <S as ::coqui_builder::Describe>::description();
         assert_eq!(kind_name(&d), "group");
         assert_eq!(keys(&d), vec!["timeout", "attempts"]);
-        assert_eq!(field(&d, "attempts").description.notes().stricter, Some(Stricter::Higher));
-        assert_eq!(field(&d, "timeout").description.notes().stricter, Some(Stricter::Lower));
+        assert_eq!(field(&d, "attempts").description.notes().rank, Some(Rank::Ascending));
+        assert_eq!(field(&d, "timeout").description.notes().rank, Some(Rank::Descending));
     }
 }
 
 #[test]
-fn case_40_stricter_says_which_way_a_setting_gets_stricter() {
-    case_40_stricter_says_which_way_a_setting_gets_stricter::check();
+fn case_40_rank_says_which_way_a_setting_s_values_are_ranked() {
+    case_40_rank_says_which_way_a_setting_s_values_are_ranked::check();
 }
 
 // END GENERATED

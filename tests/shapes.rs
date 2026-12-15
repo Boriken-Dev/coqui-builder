@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::net::Ipv4Addr;
 
-use coqui_builder::describe::{Field, Kind, Stricter};
+use coqui_builder::describe::{Field, Kind, Rank};
 use coqui_builder::{Datum, Describe, Description, Entries, Inspect, KeyPath, Partial, Segment};
 
 fn keys(description: &Description) -> Vec<String> {
@@ -596,9 +596,9 @@ struct Annotated {
     code: u32,
     #[schema(min_items = 1, max_items = 2)]
     list: Vec<u8>,
-    #[builder(stricter = "lower")]
+    #[builder(rank = "descending")]
     timeout: u32,
-    #[builder(stricter = "higher", setter = "attempt_count")]
+    #[builder(rank = "ascending", setter = "attempt_count")]
     attempts: u32,
 }
 
@@ -618,12 +618,12 @@ fn schema_and_builder_attributes_become_notes() {
     assert!(field(&d, "code").description.notes().sensitive);
     assert_eq!(field(&d, "code").description.notes().multiple_of, Some(5.0));
     assert_eq!(
-        field(&d, "timeout").description.notes().stricter,
-        Some(Stricter::Lower)
+        field(&d, "timeout").description.notes().rank,
+        Some(Rank::Descending)
     );
     assert_eq!(
-        field(&d, "attempts").description.notes().stricter,
-        Some(Stricter::Higher)
+        field(&d, "attempts").description.notes().rank,
+        Some(Rank::Ascending)
     );
 }
 

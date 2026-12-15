@@ -9,16 +9,16 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use coqui_builder::{
-    Check, Checks, Datum, Describe, Expect, Finding, Inspect, KeyPath, Profile, Reason, Report,
-    Shown,
+    Check, Checks, Datum, Describe, Expect, Finding, Inspect, KeyPath, Partial, Profile, Reason,
+    Report, Response, Rule, Shown,
 };
 
 #[derive(Describe, Debug, Clone, PartialEq)]
 struct Limits {
-    #[builder(stricter = "lower")]
+    #[builder(rank = "descending")]
     #[map(default = 16)]
     per_source: u32,
-    #[builder(stricter = "higher")]
+    #[builder(rank = "ascending")]
     #[map(default = 3)]
     attempts: u32,
     #[map(default = 5)]
@@ -64,7 +64,7 @@ struct Policy {
     #[map(default)]
     env: BTreeMap<String, String>,
     tls: Option<TlsGroup>,
-    #[builder(stricter = "lower")]
+    #[builder(rank = "descending")]
     #[map(default = Some(Duration::from_secs(30)), none = "never")]
     timeout: Option<Duration>,
     #[map(default = Auth::KeyFile { path: "k".into() })]
@@ -161,89 +161,89 @@ fn one_of_is_met_by_a_listed_value() {
 }
 
 #[test]
-fn as_strict_as_follows_the_order_the_setting_declares() {
+fn at_least_follows_the_order_the_setting_declares() {
     let p = Policy::default();
-    // attempts: higher is stricter.
+    // attempts: a larger value ranks higher.
     let ok = check(
-        &profile(&[("limits.attempts", Expect::AsStrictAs("2".into()))]),
+        &profile(&[("limits.attempts", Expect::AtLeast("2".into()))]),
         &p,
     );
     assert!(only(&ok).met());
-    let looser = check(
-        &profile(&[("limits.attempts", Expect::AsStrictAs("4".into()))]),
+    let below = check(
+        &profile(&[("limits.attempts", Expect::AtLeast("4".into()))]),
         &p,
     );
-    assert_eq!(only(&looser).reason(), Some(&Reason::Looser));
-    // per_source: lower is stricter.
+    assert_eq!(only(&below).reason(), Some(&Reason::BelowRank));
+    // per_source: a smaller value ranks higher.
     let ok = check(
-        &profile(&[("limits.per_source", Expect::AsStrictAs("32".into()))]),
+        &profile(&[("limits.per_source", Expect::AtLeast("32".into()))]),
         &p,
     );
     assert!(only(&ok).met());
-    let looser = check(
-        &profile(&[("limits.per_source", Expect::AsStrictAs("8".into()))]),
+    let below = check(
+        &profile(&[("limits.per_source", Expect::AtLeast("8".into()))]),
         &p,
     );
-    assert_eq!(only(&looser).reason(), Some(&Reason::Looser));
+    assert_eq!(only(&below).reason(), Some(&Reason::BelowRank));
 }
 
 #[test]
-fn no_stricter_than_follows_the_same_order() {
+fn at_most_follows_the_same_order() {
     let p = Policy::default();
     let ok = check(
-        &profile(&[("limits.attempts", Expect::NoStricterThan("3".into()))]),
+        &profile(&[("limits.attempts", Expect::AtMost("3".into()))]),
         &p,
     );
     assert!(only(&ok).met());
-    let stricter = check(
-        &profile(&[("limits.attempts", Expect::NoStricterThan("2".into()))]),
+    let above = check(
+        &profile(&[("limits.attempts", Expect::AtMost("2".into()))]),
         &p,
     );
-    assert_eq!(only(&stricter).reason(), Some(&Reason::Above));
-    let stricter = check(
-        &profile(&[("limits.per_source", Expect::NoStricterThan("32".into()))]),
+    assert_eq!(only(&above).reason(), Some(&Reason::AboveRank));
+    let above = check(
+        &profile(&[("limits.per_source", Expect::AtMost("32".into()))]),
         &p,
     );
-    assert_eq!(only(&stricter).reason(), Some(&Reason::Below));
+    assert_eq!(only(&above).reason(), Some(&Reason::AboveRank));
 }
 
 #[test]
-fn a_setting_with_no_order_cannot_be_compared_for_strictness() {
+fn a_setting_with_no_rank_cannot_be_compared_by_rank() {
     let p = Policy::default();
     let report = check(
-        &profile(&[("limits.plain", Expect::AsStrictAs("1".into()))]),
+        &profile(&[("limits.plain", Expect::AtLeast("1".into()))]),
         &p,
     );
     assert_eq!(only(&report).reason(), Some(&Reason::NoOrdering));
     let report = check(
-        &profile(&[("limits.plain", Expect::NoStricterThan("1".into()))]),
+        &profile(&[("limits.plain", Expect::AtMost("1".into()))]),
         &p,
     );
     assert_eq!(only(&report).reason(), Some(&Reason::NoOrdering));
-    let report = check(&profile(&[("name", Expect::AsStrictAs("a".into()))]), &p);
+    let report = check(&profile(&[("name", Expect::AtLeast("a".into()))]), &p);
     assert_eq!(only(&report).reason(), Some(&Reason::NoOrdering));
 }
 
 #[test]
-fn none_ranks_loosest_along_the_order() {
+fn none_ranks_below_every_value_along_the_rank() {
     let never = Policy {
         timeout: None,
         ..Policy::default()
     };
     let sixty = "60s";
-    let looser = check(
-        &profile(&[("timeout", Expect::AsStrictAs(sixty.into()))]),
+    let below = check(
+        &profile(&[("timeout", Expect::AtLeast(sixty.into()))]),
         &never,
     );
-    assert_eq!(only(&looser).reason(), Some(&Reason::Looser));
+    assert_eq!(only(&below).reason(), Some(&Reason::BelowRank));
     let fine = check(
-        &profile(&[("timeout", Expect::NoStricterThan(sixty.into()))]),
+        &profile(&[("timeout", Expect::AtMost(sixty.into()))]),
         &never,
     );
     assert!(only(&fine).met());
     let thirty = Policy::default();
     let ok = check(
-        &profile(&[("timeout", Expect::AsStrictAs(sixty.into()))]),
+        &profile(&[("timeout", Expect::AtLeast(sixty.into()))]),
         &thirty,
     );
     assert!(only(&ok).met());
@@ -522,16 +522,13 @@ fn a_profile_made_against_a_value_expects_that_value() {
 fn merging_takes_the_later_per_key_keeps_the_rest_and_any_clears() {
     let base = Profile::defaults::<Policy>();
     let later = profile(&[
-        ("limits.per_source", Expect::NoStricterThan("32".into())),
+        ("limits.per_source", Expect::AtMost("32".into())),
         ("limits.attempts", Expect::Any),
         ("extra", Expect::Required),
     ]);
     let merged = base.merge(&later);
     let get = |key: &str| merged.get(&key.parse::<KeyPath>().unwrap()).cloned();
-    assert_eq!(
-        get("limits.per_source"),
-        Some(Expect::NoStricterThan("32".into()))
-    );
+    assert_eq!(get("limits.per_source"), Some(Expect::AtMost("32".into())));
     assert_eq!(get("limits.attempts"), None);
     assert_eq!(get("limits.plain"), Some(Expect::Equal("5".into())));
     assert_eq!(get("extra"), Some(Expect::Required));
@@ -546,10 +543,10 @@ fn a_profile_replaces_and_removes_entries() {
     assert_eq!(p.insert(key.clone(), Expect::Required), None);
     assert_eq!(
         p.insert(key.clone(), Expect::Absent),
-        Some(Expect::Required)
+        Some(Rule::new(Expect::Required))
     );
     assert_eq!(p.len(), 1);
-    assert_eq!(p.remove(&key), Some(Expect::Absent));
+    assert_eq!(p.remove(&key), Some(Rule::new(Expect::Absent)));
     assert!(p.is_empty());
     assert!(Profile::new().expecting("a..b", Expect::Any).is_err());
 }
@@ -662,4 +659,104 @@ fn arms_must_name_arms_of_the_variant_they_are_bound_to() {
     assert!(not_a_variant.bind::<Policy>().is_err());
     let good = profile(&[("auth", Expect::Arms(vec!["KeyFile".into()]))]);
     assert!(good.bind::<Policy>().is_ok());
+}
+
+#[test]
+fn a_rule_reports_unless_it_asks_to_refuse() {
+    assert_eq!(Rule::new(Expect::Required).on_unmet(), Response::Report);
+    assert_eq!(Rule::from(Expect::Required).on_unmet(), Response::Report);
+    assert_eq!(Response::default(), Response::Report);
+    assert_eq!(
+        Rule::new(Expect::Required).refusing().on_unmet(),
+        Response::Refuse
+    );
+}
+
+#[test]
+fn findings_carry_the_response_of_their_rule() {
+    let p = Policy::default();
+    let profile = Profile::new()
+        .expecting("limits.attempts", Expect::Equal("9".into()))
+        .unwrap()
+        .expecting("name", Rule::new(Expect::Equal("other".into())).refusing())
+        .unwrap()
+        .expecting("limits.per_source", Expect::Equal("16".into()))
+        .unwrap();
+    let report = profile.verify(&p);
+    assert_eq!(report.len(), 3, "{report:?}");
+    let at = |key: &str| {
+        report
+            .findings()
+            .iter()
+            .find(|f| f.key().to_string() == key)
+            .unwrap()
+    };
+    let attempts = at("limits.attempts");
+    assert!(!attempts.met());
+    assert_eq!(attempts.response(), Response::Report);
+    let name = at("name");
+    assert!(!name.met());
+    assert_eq!(name.response(), Response::Refuse);
+    assert_eq!(at("limits.per_source").response(), Response::Report);
+    let refused: Vec<String> = report.refused().map(|f| f.key().to_string()).collect();
+    assert_eq!(refused, ["name"]);
+}
+
+#[test]
+fn a_met_refusing_rule_refuses_nothing() {
+    let p = Policy::default();
+    let profile = Profile::new()
+        .expecting(
+            "limits.attempts",
+            Rule::new(Expect::Equal("3".into())).refusing(),
+        )
+        .unwrap();
+    let report = profile.verify(&p);
+    assert!(report.is_met());
+    assert_eq!(report.refused().count(), 0);
+    assert_eq!(report.findings()[0].response(), Response::Refuse);
+}
+
+#[test]
+fn a_rule_that_cannot_be_held_carries_its_response_too() {
+    let p = Policy::default();
+    let profile = Profile::new()
+        .expecting("nope", Rule::new(Expect::Required).refusing())
+        .unwrap();
+    let report = profile.verify(&p);
+    assert_eq!(only(&report).reason(), Some(&Reason::UnknownKey));
+    assert_eq!(only(&report).response(), Response::Refuse);
+}
+
+#[test]
+fn a_response_is_data_of_the_profile_and_defaults_to_report() {
+    let mut p = Partial::<Profile>::new();
+    p.set("[\"name\"].expect", "equal").unwrap();
+    p.set("[\"name\"].value", "a").unwrap();
+    p.set("[\"name\"].on_unmet", "refuse").unwrap();
+    p.set("[\"limits.attempts\"].expect", "required").unwrap();
+    let profile = p.build().unwrap();
+    let rule = |key: &str| profile.rule(&key.parse().unwrap()).unwrap().clone();
+    assert_eq!(rule("name").on_unmet(), Response::Refuse);
+    assert_eq!(rule("limits.attempts").on_unmet(), Response::Report);
+    let again = Partial::from(profile.clone()).build().unwrap();
+    assert_eq!(again, profile);
+    assert!(
+        Partial::<Profile>::new()
+            .set("[\"a\"].on_unmet", "maybe")
+            .is_err()
+    );
+}
+
+#[test]
+fn merging_takes_the_later_rule_with_its_response() {
+    let base = Profile::new()
+        .expecting("name", Rule::new(Expect::Required).refusing())
+        .unwrap();
+    let later = Profile::new().expecting("name", Expect::Required).unwrap();
+    let merged = base.merge(&later);
+    assert_eq!(
+        merged.rule(&"name".parse().unwrap()).unwrap().on_unmet(),
+        Response::Report
+    );
 }

@@ -8,7 +8,8 @@
 use std::collections::BTreeMap;
 
 use coqui_builder::{
-    Check, Datum, Describe, Expect, Inspect, KeyPath, Partial, Profile, Reason, Segment,
+    Check, Datum, Describe, Expect, Inspect, KeyPath, Partial, Profile, Reason, Response, Rule,
+    Segment,
 };
 
 #[derive(Describe, Debug, Clone, PartialEq)]
@@ -24,10 +25,10 @@ enum ExpectTwin {
     OneOf {
         values: Vec<String>,
     },
-    AsStrictAs {
+    AtLeast {
         value: String,
     },
-    NoStricterThan {
+    AtMost {
         value: String,
     },
     SubsetOf {
@@ -47,7 +48,7 @@ enum ExpectTwin {
 #[derive(Describe, Debug, Clone, PartialEq)]
 #[map(transparent)]
 struct ProfileTwin {
-    entries: BTreeMap<String, ExpectTwin>,
+    entries: BTreeMap<String, RuleTwin>,
 }
 
 fn every() -> Vec<(Expect, ExpectTwin)> {
@@ -71,13 +72,10 @@ fn every() -> Vec<(Expect, ExpectTwin)> {
             },
         ),
         (
-            Expect::AsStrictAs(five()),
-            ExpectTwin::AsStrictAs { value: five() },
+            Expect::AtLeast(five()),
+            ExpectTwin::AtLeast { value: five() },
         ),
-        (
-            Expect::NoStricterThan(five()),
-            ExpectTwin::NoStricterThan { value: five() },
-        ),
+        (Expect::AtMost(five()), ExpectTwin::AtMost { value: five() }),
         (
             Expect::SubsetOf(vec!["x".into()]),
             ExpectTwin::SubsetOf {
@@ -226,8 +224,19 @@ fn a_profile_round_trips_through_a_partial_and_answers_like_its_twin() {
     assert_eq!(Partial::from(profile.clone()).build().unwrap(), profile);
     let twin = ProfileTwin {
         entries: BTreeMap::from([
-            ("a.b".to_string(), ExpectTwin::Equal { value: "1".into() }),
-            ("c".to_string(), ExpectTwin::Required),
+            (
+                "a.b".to_string(),
+                RuleTwin::Equal {
+                    value: "1".into(),
+                    on_unmet: Response::Report,
+                },
+            ),
+            (
+                "c".to_string(),
+                RuleTwin::Required {
+                    on_unmet: Response::Report,
+                },
+            ),
         ]),
     };
     assert_eq!(profile.at(&[]), twin.at(&[]));
@@ -256,4 +265,96 @@ fn a_profile_read_back_from_its_own_answers_still_checks_the_same() {
     let subject = Subject { attempts: 3 };
     let report = again.verify(&subject);
     assert_eq!(report.findings()[0].reason(), Some(&Reason::Differs));
+}
+
+#[derive(Describe, Debug, Clone, PartialEq)]
+#[map(tag = "expect", rename_all = "snake_case")]
+enum RuleTwin {
+    Equal {
+        value: String,
+        #[map(default = Response::Report)]
+        on_unmet: Response,
+    },
+    Within {
+        min: Option<String>,
+        max: Option<String>,
+        #[map(default = Response::Report)]
+        on_unmet: Response,
+    },
+    OneOf {
+        values: Vec<String>,
+        #[map(default = Response::Report)]
+        on_unmet: Response,
+    },
+    AtLeast {
+        value: String,
+        #[map(default = Response::Report)]
+        on_unmet: Response,
+    },
+    AtMost {
+        value: String,
+        #[map(default = Response::Report)]
+        on_unmet: Response,
+    },
+    SubsetOf {
+        values: Vec<String>,
+        #[map(default = Response::Report)]
+        on_unmet: Response,
+    },
+    ItemsEqual {
+        values: Vec<String>,
+        #[map(default = Response::Report)]
+        on_unmet: Response,
+    },
+    Required {
+        #[map(default = Response::Report)]
+        on_unmet: Response,
+    },
+    Absent {
+        #[map(default = Response::Report)]
+        on_unmet: Response,
+    },
+    Arms {
+        names: Vec<String>,
+        #[map(default = Response::Report)]
+        on_unmet: Response,
+    },
+    Any {
+        #[map(default = Response::Report)]
+        on_unmet: Response,
+    },
+}
+
+#[test]
+fn a_rule_is_described_as_its_derived_twin_is() {
+    assert_eq!(Rule::description(), RuleTwin::description());
+}
+
+#[test]
+fn a_rule_answers_what_its_twin_answers() {
+    let rule = Rule::new(Expect::AtLeast("5".into())).refusing();
+    let twin = RuleTwin::AtLeast {
+        value: "5".into(),
+        on_unmet: Response::Refuse,
+    };
+    assert_eq!(rule.at(&[]), twin.at(&[]));
+    assert_eq!(Inspect::entries(&rule, &[]), twin.entries(&[]));
+    for path in ["expect", "value", "on_unmet", "nope"] {
+        assert_eq!(rule.at(&key(path)), twin.at(&key(path)), "{path}");
+    }
+    let plain = Rule::new(Expect::Required);
+    let plain_twin = RuleTwin::Required {
+        on_unmet: Response::Report,
+    };
+    assert_eq!(Inspect::entries(&plain, &[]), plain_twin.entries(&[]));
+    assert_eq!(plain.at(&key("on_unmet")), plain_twin.at(&key("on_unmet")));
+}
+
+#[test]
+fn a_rule_made_from_a_value_builds_back_the_value() {
+    for (expect, _) in every() {
+        for rule in [Rule::new(expect.clone()), Rule::new(expect).refusing()] {
+            assert_eq!(Partial::from(rule.clone()).build().unwrap(), rule);
+        }
+    }
 }
