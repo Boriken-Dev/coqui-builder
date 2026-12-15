@@ -149,3 +149,7 @@ required-features = ["derive", "std"]
 [[test]]
 name = "each_setter"
 required-features = ["derive", "std"]
+
+[[test]]
+name = "container_default"
+required-features = ["derive", "std"]

@@ -1097,4 +1097,26 @@ fn case_41_rank_says_which_way_a_setting_s_values_are_ranked() {
     case_41_rank_says_which_way_a_setting_s_values_are_ranked::check();
 }
 
+#[rustfmt::skip]
+#[allow(dead_code, unused)]
+mod case_74_default_on_a_struct_takes_absent_fields_from_default {
+    use super::*;
+
+    #[derive(::coqui_builder::Describe)] #[derive(Default)] #[map(default)] struct S { n: u32, #[map(default = 5)] m: u32, k: Option<u32> }
+
+    pub fn check() {
+        let d = <S as ::coqui_builder::Describe>::description();
+        assert_eq!(kind_name(&d), "group");
+        assert_eq!(keys(&d), vec!["n", "m", "k"]);
+        assert_eq!(required(&d), Vec::<&str>::new());
+        assert_eq!(default_of(&d, "m"), json!("5"));
+        assert_eq!(default_of(&d, "n"), json!("0"));
+    }
+}
+
+#[test]
+fn case_74_default_on_a_struct_takes_absent_fields_from_default() {
+    case_74_default_on_a_struct_takes_absent_fields_from_default::check();
+}
+
 // END GENERATED

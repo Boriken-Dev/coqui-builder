@@ -218,6 +218,12 @@ fn a_message_never_quotes_the_input_it_refused() {
 }
 
 #[test]
+fn container_map_default_refuses_a_value() {
+    let err = expand_text("#[map(default = 5)] struct S { a: u8 }").unwrap_err();
+    assert!(err.to_string().contains("takes no value"), "{err}");
+}
+
+#[test]
 fn a_field_naming_the_owner_is_refused_unless_it_is_skipped_or_another_type() {
     let refused = |item: &str| expand_text(item).unwrap_err().to_string();
     assert!(

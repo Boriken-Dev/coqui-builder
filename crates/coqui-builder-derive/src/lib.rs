@@ -33,7 +33,8 @@
 //! - A type: a union; a unit struct; a tuple struct of two or more fields, or with `#[map]` or
 //!   `#[schema]` on a field; a lifetime or const parameter; a generic enum; an enum with no
 //!   variant; a type that holds itself; `#[schema]` on a type; `deny_unknown_fields` on a
-//!   type without named fields or beside a `flatten` field; a transparent struct without
+//!   type without named fields or beside a `flatten` field; `#[map(default)]` on an enum,
+//!   a tuple or unit struct, or a `#[map(transparent)]` struct; a transparent struct without
 //!   exactly one field that is not skipped, or with `#[map]` on it but `skip`.
 //! - Keys: two fields (or two variants, or two fields of an arm) that map to the same key; a
 //!   field stored under its enum's tag; `rename_all` with a rule that is not

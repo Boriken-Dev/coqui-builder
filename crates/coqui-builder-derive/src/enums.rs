@@ -409,7 +409,7 @@ fn tagged(
             Fields::Named(named) => {
                 let mut plans = Vec::new();
                 for (i, field) in named.named.iter().enumerate() {
-                    plans.push(FieldPlan::read(field, index * 1000 + i, None, name)?);
+                    plans.push(FieldPlan::read(field, index * 1000 + i, None, name, false)?);
                 }
                 for (i, plan) in plans.iter().enumerate() {
                     if plan.skipped() || plan.flatten() {
@@ -506,6 +506,9 @@ fn tagged(
                                 quote!(<#fty as ::core::default::Default>::default())
                             }
                             crate::attrs::DefaultKind::Expr(e) => quote!(#e),
+                            crate::attrs::DefaultKind::Container => {
+                                unreachable!("tagged enum arms have no container default")
+                            }
                         };
                         slot_defaults.push(quote! {
                             {
