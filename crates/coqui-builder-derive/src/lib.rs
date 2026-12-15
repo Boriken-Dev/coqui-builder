@@ -52,8 +52,8 @@
 //!   on an `Option`; `default` given twice, or on an `Option` without `none`; `none` beside
 //!   `with` or `as_text`, on a field that is not an `Option`, without `default = <expr>`, or
 //!   empty; `multiple_of` that is not above zero; `rank` other than `"ascending"` or
-//!   `"descending"`; an empty `setter`; a setter that is a name every builder has; `input`, which
-//!   is for a parts struct.
+//!   `"descending"`; an empty `setter`; a setter that is a name every builder has; `input` and
+//!   `each`, which are for a parts struct.
 //! - `#[builder(setters_on = ..)]`: no type, a value that is not a type, an enum, a tuple struct,
 //!   a transparent struct, or a settings type with generic parameters.
 
@@ -94,8 +94,10 @@ pub fn describe(input: TokenStream) -> TokenStream {
 /// exactly one of the parts struct's type parameters: that setter takes the parameter itself,
 /// so setting it infers the parameter and needs no turbofish (an `Option<C>`, a `Vec<C>` or a
 /// `C::Item` still takes `impl Into<..>`). An input written as a primitive scalar (`bool`, `char`,
-/// an integer, `f32`, `f64`) takes it as itself too, so a literal infers. The builder
-/// also has `parts()`, which gives what `build` converts, for a terminal written by hand.
+/// an integer, `f32`, `f64`) takes it as itself too, so a literal infers. A collection input
+/// marked `#[builder(input, each = name)]` also gets a `name(item)` method that appends one
+/// item, and is `Default` when unset rather than missing. The builder also has `parts()`, which
+/// gives what `build` converts, for a terminal written by hand.
 #[proc_macro_derive(Builder, attributes(builder))]
 pub fn builder(input: TokenStream) -> TokenStream {
     builder::expand(input.into()).into()

@@ -91,7 +91,8 @@ canonical text, as `Leaf::same` states.
 comment is the description unless one is given. On a tagged variant: `title`, `description`;
 on a unit variant: `label`.
 
-`#[builder(..)]` on a field: `rank = "ascending" | "descending"`, `setter = "name"`. On a type:
+`#[builder(..)]` on a field: `rank = "ascending" | "descending"`, `setter = "name"`; on a field of a
+parts struct, also `input` and `each = name` (see `#[derive(Builder)]`; a settings type refuses both). On a type:
 `crate = path`, `setters_on = Type` (repeatable).
 
 `setters_on = XBuilder` (or `<'a, C: Tr> XBuilder<'a, C>`, parsed as `syn::Generics` then `syn::Type`; the
@@ -157,6 +158,17 @@ struct `#[builder(build = X[, name = ".."][, fallible][, entry = "new"][, crate 
   as itself too (the list is the settings setters').
 - An input of type `Option<J>` takes `impl Into<J>` (`J` itself when `J` is a primitive scalar) and is never missing; any other input is
   named in `Missing::inputs` while unset.
+- `#[builder(input, each = name)]` on an input whose type is a collection (`Default + Extend<Item>`) writes
+  `fn name(self, item: impl Into<Item>) -> Self` beside the whole-collection setter, appending one item
+  (the whole setter replaces; `each` after it appends). `Item` is the single type argument (`Vec<T>`,
+  `BTreeSet<T>`), else `<Ty as IntoIterator>::Item` (`(K, V)` for a map); an item that is a type
+  parameter or a primitive scalar is taken as itself. The method carries the bound
+  `Ty: Default + Extend<Item>`, so a type that is no collection fails there. An input with `each` is never
+  missing: unset it is `Default`, plus the items (an `Option<Vec<T>>` stays `None` until one is added).
+  Refused: `each` on a field that is not an input, on a primitive scalar, `str`, reference, tuple,
+  array, slice, pointer or function pointer, a name that is reserved, equal to the input's own setter or
+  taken by another input. A method with two arguments is written by hand and passes the generated one a
+  tuple.
 - An input setter that is one of `build`, `parts`, `fill`, `fill_from`, `builder`, `new`,
   `configured`, `non_defaults`, `partial_mut`, `into` or `try_into` is refused; one equal to a setter of the settings
   fails the build of the builder (E0080); two inputs with one setter are refused.

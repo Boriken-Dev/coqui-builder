@@ -249,6 +249,7 @@ X::builder() / XBuilder::new()                          // nothing set
 fn <input>(self, impl Into<I>) -> Self                  // `Option<J>` inputs take impl Into<J> (J itself if primitive); an input
                                                         // that is a type parameter C or a primitive scalar
                                                         // takes its type itself
+fn <each>(self, impl Into<Item>) -> Self                // an `each` input: appends one item
 fn fill(self, Partial<S>) -> Self                       // Partial::overlay: the last write wins
 fn fill_from(self, &mut impl Source) -> Result<Self, FillError>   // drops `Unknown`
 fn build(self) -> Result<X, Missing>                    // fallible: Result<X, BuildError<E>>
@@ -268,6 +269,20 @@ order called: a file, the environment, flags, then setters. The builder has the 
 visibility: a `pub` built type whose builder other crates must name needs a `pub` parts struct.
 `entry = "new"` also writes `Default`. `Check::verify` is not available on a
 builder (it is not `Describe`): make `Report::new(&S::description())` and call `check`.
+
+**Accumulating an input.** `#[builder(input, each = header)]` on an input whose type is a
+collection (`Default + Extend<Item>`: `Vec<T>`, `BTreeSet<T>`, a map) adds
+`pub fn header(self, item: impl Into<Item>) -> Self`, which appends one item beside the setter that
+sets the whole collection (which replaces what was added; `each` after it appends). `Item` is the
+type argument of `Vec<T>` and the like, else the collection's `IntoIterator::Item` (`(K, V)` for a
+map); an item that is a type parameter of the parts struct or a primitive scalar is taken as itself.
+An input with `each` is never missing: unset, it is `Default` plus the items added (an `Option<Vec<T>>`
+is `None` until something is added). `each` is refused on a field that is not an input and on a type
+that is visibly no collection (a scalar, `str`, a reference, a tuple, an array, a slice); any other
+type that is not one fails the bound `Default + Extend<Item>`. The method name cannot be a reserved
+one or another input's setter, and a settings type refuses `each`. A method taking two arguments
+(`header(name, value)`) is written by hand over the generated one, which has another name
+(`each = header_pair`), and passes it a tuple: `self.header_pair((name.into(), value.into()))`.
 
 ## Configured (`coqui_builder::Configured`)
 

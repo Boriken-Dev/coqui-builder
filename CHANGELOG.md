@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - Generated builders implement `Clone` when their input types and settings fill do.
   `Partial<T>` implements `Clone` when `T::Fill` does.
+- `#[builder(input, each = name)]` on a collection input (`Default + Extend<Item>`: `Vec`, a set, a map) writes
+  `fn name(self, item: impl Into<Item>) -> Self`, which appends one item beside the setter of the whole
+  collection; the whole setter replaces what was added and `each` after it appends. An input with `each` is never
+  missing: unset, it is `Default` plus the items. `each` is refused on a field that is not an input and on a
+  type that is visibly no collection; a settings type refuses it too.
 - `#[builder(setters_on = XBuilder)]` on a settings struct (repeatable, `<'a, C: Tr> XBuilder<'a, C>` for a
   generic builder) writes the setters as inherent methods of a builder in the same crate, so callers need
   no import of `<Name>Setters`. The trait remains for builders in other crates.

@@ -207,6 +207,25 @@ impl TryFrom<ServerParts<'_>> for Built<ServerConfig> {
   `ChannelBuilder::new().port(1).channel(Framing)` needs no turbofish. Any other input takes
   `impl Into<T>`, an `Option<C>` among them (name the parameters when nothing else fixes them). A
   caller that named the parameter and passed a value converting into it now converts it first.
+- **An accumulating setter.** A builder method that pushed one item onto a list it held
+  (`header(name, value)` onto a `Vec<(String, String)>`) is an input with `each`:
+
+  ```rust
+  #[builder(input, each = header_pair)]
+  headers: Vec<(String, String)>,
+
+  impl DialerBuilder {
+      pub fn header(self, name: impl Into<String>, value: impl Into<String>) -> Self {
+          self.header_pair((name.into(), value.into()))
+      }
+  }
+  ```
+
+  `each` writes `header_pair(item)` beside `headers(whole)`: the whole setter replaces what was
+  added, and `header_pair` after it appends. An input with `each` is never missing; unset, it is
+  `Default` plus the items. The generated method needs a name of its own, so the two-argument form
+  is written by hand over it, with the item as a tuple. It works for any `Default + Extend<Item>`
+  collection (`Vec`, `BTreeSet`, a map, whose item is `(K, V)`).
 - **A second terminal.** `parts()` gives the parts struct with the settings built, or the same
   `Missing` that `build` gives, and `build` is `parts()` followed by the conversion. A
   `build_async()` or a `configs()` that gives two values is a method written over it.
