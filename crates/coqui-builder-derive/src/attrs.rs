@@ -323,6 +323,10 @@ impl FieldAttrs {
                         return Err(meta.error(
                             "`input` belongs to a parts struct (`#[derive(Builder)]`): a settings type has settings only, and a value that is no text is an input of the parts struct that builds it",
                         ));
+                    } else if meta.path.is_ident("each") {
+                        return Err(meta.error(
+                            "`each` belongs to a parts struct (`#[derive(Builder)]`): it adds one item to a collection input, and a settings type has settings only",
+                        ));
                     } else {
                         return Err(meta.error(format!(
                             "unrecognised `#[builder(...)]` option on a field. \

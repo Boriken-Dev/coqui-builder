@@ -296,6 +296,12 @@
       "coqui_builder": {"refuse": "`input` belongs to a parts struct"}
     },
     {
+      "name": "each belongs to a parts struct, not a settings type",
+      "item": "{derive} struct S { #[builder(each = header)] headers: Vec<String> }",
+      "guatiao": "accept",
+      "coqui_builder": {"refuse": "`each` belongs to a parts struct"}
+    },
+    {
       "name": "rank says which way a setting's values are ranked",
       "item": "{derive} struct S { #[builder(rank = \"descending\")] timeout: u32, #[builder(rank = \"ascending\")] attempts: u32 }",
       "guatiao": "accept",

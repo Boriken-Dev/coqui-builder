@@ -1078,7 +1078,7 @@ fn case_38_a_reserved_setter_name_is_renamed_and_the_key_stays() {
 
 #[rustfmt::skip]
 #[allow(dead_code, unused)]
-mod case_40_rank_says_which_way_a_setting_s_values_are_ranked {
+mod case_41_rank_says_which_way_a_setting_s_values_are_ranked {
     use super::*;
 
     #[derive(::coqui_builder::Describe)] struct S { #[builder(rank = "descending")] timeout: u32, #[builder(rank = "ascending")] attempts: u32 }
@@ -1093,8 +1093,8 @@ mod case_40_rank_says_which_way_a_setting_s_values_are_ranked {
 }
 
 #[test]
-fn case_40_rank_says_which_way_a_setting_s_values_are_ranked() {
-    case_40_rank_says_which_way_a_setting_s_values_are_ranked::check();
+fn case_41_rank_says_which_way_a_setting_s_values_are_ranked() {
+    case_41_rank_says_which_way_a_setting_s_values_are_ranked::check();
 }
 
 // END GENERATED
