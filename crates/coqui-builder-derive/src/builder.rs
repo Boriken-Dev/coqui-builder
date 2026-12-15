@@ -7,10 +7,10 @@
 //! The expansion is the builder's public type and its impls, written beside the parts struct
 //! with the parts struct's visibility; nothing in it is anonymous, since the builder is API.
 
-use proc_macro2::TokenStream;
+use proc_macro2::{Span, TokenStream};
 use quote::{format_ident, quote};
 use syn::ext::IdentExt;
-use syn::{Data, DeriveInput, Fields, Ident, LitStr, Type};
+use syn::{Data, DeriveInput, Fields, Ident, Lifetime, LitStr, Type};
 
 use crate::attrs::{RESERVED_SETTERS, doc_comment, option_inner};
 use crate::setters::method_ident;
@@ -130,6 +130,45 @@ pub(crate) fn expand(input: TokenStream) -> TokenStream {
     match try_expand(input) {
         Ok(tokens) => tokens,
         Err(error) => error.to_compile_error(),
+    }
+}
+
+/// Clones the stored fields without adding bounds to the type itself.
+pub(crate) fn clone_impl(
+    name: &Ident,
+    generics: &syn::Generics,
+    krate: &TokenStream,
+    fields: &[(Ident, TokenStream)],
+    marker_init: &TokenStream,
+) -> TokenStream {
+    let types: Vec<_> = fields.iter().map(|(_, ty)| ty).collect();
+    let names = fields.iter().map(|(name, _)| name);
+    let signature = quote!(#generics #(#types)*).to_string();
+    let mut lifetime = "'__coqui_clone".to_owned();
+    while signature.contains(&lifetime) {
+        lifetime.push('_');
+    }
+    let lifetime = Lifetime::new(&lifetime, Span::mixed_site());
+
+    // A bound on a concrete type is checked at the impl itself. The higher-ranked
+    // projection defers the check to callers that require Clone.
+    let mut generics = generics.clone();
+    for ty in types {
+        generics.make_where_clause().predicates.push(syn::parse_quote!(
+            for<#lifetime> <#ty as #krate::__private::Identity<#lifetime>>::Type: ::core::clone::Clone
+        ));
+    }
+    let (impl_g, ty_g, where_g) = generics.split_for_impl();
+    quote! {
+        #[automatically_derived]
+        impl #impl_g ::core::clone::Clone for #name #ty_g #where_g {
+            fn clone(&self) -> Self {
+                Self {
+                    #(#names: ::core::clone::Clone::clone(&self.#names),)*
+                    #marker_init
+                }
+            }
+        }
     }
 }
 
@@ -288,16 +327,30 @@ fn try_expand(tokens: TokenStream) -> syn::Result<TokenStream> {
         .iter()
         .map(|i| format_ident!("__input_{}", i.ident.unraw()))
         .collect();
-    let field_tys = inputs.iter().map(|i| match &i.optional {
-        Some(_) => {
-            let ty = &i.ty;
+    let stored_inputs = inputs.iter().zip(&fields).map(|(input, field)| {
+        let ty = &input.ty;
+        let stored_ty = if input.optional.is_some() {
             quote!(#ty)
-        }
-        None => {
-            let ty = &i.ty;
+        } else {
             quote!(::core::option::Option<#ty>)
-        }
+        };
+        (field.clone(), stored_ty)
     });
+    let stored_fields: Vec<_> = [(
+        format_ident!("__partial"),
+        quote!(#krate::Partial<#settings_ty>),
+    )]
+    .into_iter()
+    .chain(stored_inputs)
+    .collect();
+    let field_decls = stored_fields.iter().map(|(field, ty)| quote!(#field: #ty,));
+    let clone = clone_impl(
+        &builder,
+        &generics,
+        &quote!(#krate),
+        &stored_fields,
+        &quote!(),
+    );
     let nones = fields
         .iter()
         .map(|f| quote!(#f: ::core::option::Option::None,));
@@ -466,9 +519,10 @@ fn try_expand(tokens: TokenStream) -> syn::Result<TokenStream> {
         #[doc = #doc]
         #[must_use = "a builder does nothing until it is built"]
         #vis struct #builder #impl_g #where_g {
-            __partial: #krate::Partial<#settings_ty>,
-            #(#fields: #field_tys,)*
+            #(#field_decls)*
         }
+
+        #clone
 
         #free_assert
 

@@ -47,7 +47,7 @@ mod settings {
         pub new: bool,
     }
 
-    #[derive(Describe, Debug, Clone, PartialEq)]
+    #[derive(Describe, Debug, PartialEq)]
     pub struct ClientSettings {
         #[map(default = 3)]
         pub retries: u8,
@@ -95,6 +95,62 @@ impl From<ServerParts> for Server {
             label: parts.label,
         }
     }
+}
+
+#[test]
+fn a_builder_clones_its_inputs_and_settings() {
+    fn clone_builder<B: Clone>(builder: &B) -> B {
+        builder.clone()
+    }
+
+    let builder = Server::builder()
+        .fill(text(&[("names[0]", "front"), ("idle", "never")]))
+        .host("h")
+        .identity("srv")
+        .label("front")
+        .limits(Limits {
+            total: 5,
+            per_source: 2,
+        });
+    let copy = clone_builder(&builder);
+    let changed = clone_builder(&builder).host("other").label("back");
+    let original = builder.build().unwrap();
+    assert_eq!(copy.build().unwrap(), original);
+    assert_eq!(original.settings.port, 8080);
+    assert_eq!(original.settings.names, ["front"]);
+    assert_eq!(original.settings.idle, None);
+    assert_eq!(original.settings.limits.total, 5);
+    assert_eq!(original.identity, Identity("srv".into()));
+    assert_eq!(original.label.as_deref(), Some("front"));
+
+    let changed = changed.build().unwrap();
+    assert_eq!(changed.settings.host, "other");
+    assert_eq!(changed.label.as_deref(), Some("back"));
+}
+
+struct MoveOnly(String);
+
+#[derive(Builder)]
+#[builder(build = MoveOnly)]
+struct MoveOnlyParts {
+    settings: ClientSettings,
+    #[builder(input)]
+    owned: MoveOnly,
+}
+
+impl From<MoveOnlyParts> for MoveOnly {
+    fn from(parts: MoveOnlyParts) -> Self {
+        Self(parts.owned.0 + &parts.settings.name)
+    }
+}
+
+#[test]
+fn a_builder_accepts_a_concrete_non_clone_input() {
+    let built = MoveOnly::builder()
+        .owned(MoveOnly("owned ".into()))
+        .build()
+        .unwrap();
+    assert_eq!(built.0, "owned client");
 }
 
 #[derive(Debug, PartialEq)]
@@ -367,7 +423,9 @@ fn a_fill_from_drops_unknown_keys_and_a_filled_partial_sees_them() {
 #[test]
 fn a_fallible_build_passes_the_crates_error_through() {
     let me = identity();
-    let client = ClientBuilder::new().identity(&me).build().unwrap();
+    let builder = ClientBuilder::new().identity(&me);
+    let client = builder.clone().build().unwrap();
+    assert_eq!(builder.build().unwrap(), client);
     assert_eq!(client.settings.retries, 3);
     assert_eq!(client.identity, me);
 

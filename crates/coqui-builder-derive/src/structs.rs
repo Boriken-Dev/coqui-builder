@@ -275,11 +275,15 @@ fn group(ctx: &Ctx<'_>, named: &syn::FieldsNamed, doc: Option<&String>) -> syn::
     let codecs: Vec<&TokenStream> = plans.iter().filter_map(|p| p.codec_def.as_ref()).collect();
 
     // ---- the Fill struct ----
-    let slot_decls = live.iter().map(|p| {
-        let ident = &p.ident;
-        let slot = p.slot();
-        quote!(#ident: #slot,)
-    });
+    let slots: Vec<_> = live.iter().map(|p| (p.ident.clone(), p.slot())).collect();
+    let slot_decls = slots.iter().map(|(ident, ty)| quote!(#ident: #ty,));
+    let clone = crate::builder::clone_impl(
+        &syn::parse_quote!(__Fill),
+        &generics,
+        &quote!(__cb),
+        &slots,
+        &marker_init,
+    );
     let slot_news = live.iter().map(|p| {
         let ident = &p.ident;
         let new = p.new_slot();
@@ -587,6 +591,8 @@ fn group(ctx: &Ctx<'_>, named: &syn::FieldsNamed, doc: Option<&String>) -> syn::
             #(#slot_decls)*
             #marker_decl
         }
+
+        #clone
 
         impl #impl_g ::core::default::Default for __Fill #ty_g #where_g {
             fn default() -> Self {
