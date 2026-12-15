@@ -209,8 +209,9 @@ impl TryFrom<ServerParts<'_>> for Built<ServerConfig> {
   caller that named the parameter and passed a value converting into it now converts it first.
 - **A second terminal.** `parts()` gives the parts struct with the settings built, or the same
   `Missing` that `build` gives, and `build` is `parts()` followed by the conversion. A
-  `build_async()` or a `configs()` that gives two values is a method written over it. A builder is
-  not `Clone`.
+  `build_async()` or a `configs()` that gives two values is a method written over it.
+- **Cloning.** A builder implements `Clone` when every input type and the settings'
+  `Describe::Fill` implement `Clone`.
 - **Layers.** `settings(s)` becomes `fill(Partial::from(s))`; a file, the environment and flags
   are `fill(partial)` and `fill_from(&mut source)`; the last write of a key wins, whichever way it
   was written, setters included.

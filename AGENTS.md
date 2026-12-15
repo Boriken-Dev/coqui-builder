@@ -192,6 +192,7 @@ impl<T: Describe> Partial<T> {
 }
 impl<T: Describe> From<T> for Partial<T>;                       // every key set
 impl<T: Describe> Inspect for Partial<T>;                       // set keys, else the defaults
+impl<T: Describe> Clone for Partial<T> where T::Fill: Clone;    // copies set keys and defaults
 ```
 
 `set` is text for every leaf; the leaf's own parser reads it, so a duration key takes `30s`.
@@ -261,7 +262,8 @@ every unset required input at once, then calls `From<Parts>` (or `TryFrom`); it 
 followed by that conversion. A second terminal (an `async fn build_async`, a `configs()` giving
 two values) is written by hand over `parts()`, which gives the parts struct with the settings
 built, the required inputs present and the optional ones as given, or the same `Missing`. A
-builder is not `Clone`: its inputs need not be. Layers run in the
+builder implements `Clone` when each input type and the settings' `Describe::Fill` implement
+`Clone`. Each copy keeps the current inputs, settings and defaults. Layers run in the
 order called: a file, the environment, flags, then setters. The builder has the parts struct's
 visibility: a `pub` built type whose builder other crates must name needs a `pub` parts struct.
 `entry = "new"` also writes `Default`. `Check::verify` is not available on a

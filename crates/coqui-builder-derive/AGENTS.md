@@ -27,6 +27,10 @@ type that is one text); for an untagged enum that holds a value, `Describe` and 
 names `::coqui_builder` (or the path of `#[builder(crate = path)]`), `::core` and the
 hidden `coqui_builder::__private`.
 
+A generated fill implements `Clone` when its stored slots implement `Clone`. The fill of an
+untagged enum with a value arm also stores the enum itself, so it requires the enum to implement
+`Clone`.
+
 | Declaration | Setting |
 | --- | --- |
 | struct with named fields | a group, one key per field; may be generic over types |
@@ -160,6 +164,8 @@ struct `#[builder(build = X[, name = ".."][, fallible][, entry = "new"][, crate 
   (`Result<Parts, Missing>`: `build` is `parts` and then the conversion), `From<Partial<S>>`,
   `Holds<S>`, `Configured`, `Check<XBuilder> for Profile`, an inherent `non_defaults` and a
   `Debug` that shows which inputs are set and never a value.
+- The builder implements `Clone` when each input type and the settings' `Describe::Fill`
+  implement `Clone`. Cloning preserves inputs, settings and defaults.
 - Zero or two settings fields, a missing `build`, an unknown key, a name that is no identifier
   and a generic `X` without `name` are refused with a sentence.
 

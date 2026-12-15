@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Generated builders implement `Clone` when their input types and settings fill do.
+  `Partial<T>` implements `Clone` when `T::Fill` does.
 - `#[builder(setters_on = XBuilder)]` on a settings struct (repeatable, `<'a, C: Tr> XBuilder<'a, C>` for a
   generic builder) writes the setters as inherent methods of a builder in the same crate, so callers need
   no import of `<Name>Setters`. The trait remains for builders in other crates.
