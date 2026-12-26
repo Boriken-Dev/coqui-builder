@@ -16,7 +16,7 @@ use std::fs;
 use std::path::Path;
 
 use coqui_builder::Description;
-use coqui_builder::describe::{Kind, Rank};
+use coqui_builder::describe::{Destination, Kind, Rank};
 use serde_json::{Value, json};
 
 // ---- helpers the rendered cases call ----
@@ -213,6 +213,32 @@ fn render() -> String {
                     "        assert_eq!(sensitive(&d), {});\n",
                     strings(list)
                 ));
+            }
+            for (key, want) in expect
+                .get("destinations")
+                .and_then(Value::as_object)
+                .into_iter()
+                .flatten()
+            {
+                let mode = match want.as_str().unwrap() {
+                    "any" => "Any",
+                    "origin" => "Origin",
+                    other => panic!("unknown destination mode: {other}"),
+                };
+                out.push_str(&format!(
+                    "        assert_eq!(field(&d, {}).description.notes().destination, Some(Destination::{mode}));\n",
+                    literal(key)
+                ));
+            }
+            for mark in ["identity", "secret_name"] {
+                if let Some(keys) = expect.get(mark) {
+                    for key in keys.as_array().unwrap() {
+                        out.push_str(&format!(
+                            "        assert!(field(&d, {}).description.notes().{mark});\n",
+                            literal(key.as_str().unwrap())
+                        ));
+                    }
+                }
             }
             if let Some(ty) = expect.get("type") {
                 out.push_str(&format!(
@@ -1117,6 +1143,78 @@ mod case_75_default_on_a_struct_takes_absent_fields_from_default {
 #[test]
 fn case_75_default_on_a_struct_takes_absent_fields_from_default() {
     case_75_default_on_a_struct_takes_absent_fields_from_default::check();
+}
+
+#[rustfmt::skip]
+#[allow(dead_code, unused)]
+mod case_80_a_destination_counts_every_change {
+    use super::*;
+
+    #[derive(::coqui_builder::Describe)] struct S { #[schema(destination)] host: String }
+
+    pub fn check() {
+        let d = <S as ::coqui_builder::Describe>::description();
+        assert_eq!(field(&d, "host").description.notes().destination, Some(Destination::Any));
+    }
+}
+
+#[test]
+fn case_80_a_destination_counts_every_change() {
+    case_80_a_destination_counts_every_change::check();
+}
+
+#[rustfmt::skip]
+#[allow(dead_code, unused)]
+mod case_81_a_uri_destination_counts_origin_changes {
+    use super::*;
+
+    #[derive(::coqui_builder::Describe)] struct S { #[schema(destination = "origin", format = "uri")] url: String }
+
+    pub fn check() {
+        let d = <S as ::coqui_builder::Describe>::description();
+        assert_eq!(field(&d, "url").description.notes().destination, Some(Destination::Origin));
+    }
+}
+
+#[test]
+fn case_81_a_uri_destination_counts_origin_changes() {
+    case_81_a_uri_destination_counts_origin_changes::check();
+}
+
+#[rustfmt::skip]
+#[allow(dead_code, unused)]
+mod case_82_an_identity_names_a_list_element {
+    use super::*;
+
+    #[derive(::coqui_builder::Describe)] struct S { #[schema(identity)] name: String }
+
+    pub fn check() {
+        let d = <S as ::coqui_builder::Describe>::description();
+        assert!(field(&d, "name").description.notes().identity);
+    }
+}
+
+#[test]
+fn case_82_an_identity_names_a_list_element() {
+    case_82_an_identity_names_a_list_element::check();
+}
+
+#[rustfmt::skip]
+#[allow(dead_code, unused)]
+mod case_83_a_secret_name_refers_to_a_stored_secret {
+    use super::*;
+
+    #[derive(::coqui_builder::Describe)] struct S { #[schema(secret_name)] account: String }
+
+    pub fn check() {
+        let d = <S as ::coqui_builder::Describe>::description();
+        assert!(field(&d, "account").description.notes().secret_name);
+    }
+}
+
+#[test]
+fn case_83_a_secret_name_refers_to_a_stored_secret() {
+    case_83_a_secret_name_refers_to_a_stored_secret::check();
 }
 
 // END GENERATED
